@@ -10,6 +10,7 @@ import {
   type TxSummaryRequest,
 } from 'src/utils/api/ai/txSummaryPrompt'
 import { type AuthContext, withAuth } from 'src/utils/api/authMiddleware'
+import { withBotCheck } from 'src/utils/api/botCheck'
 import { withRateLimit } from 'src/utils/api/rateLimit'
 import { withSameOrigin } from 'src/utils/api/sameOrigin'
 
@@ -91,4 +92,4 @@ async function handler(
 
 export default withRateLimit({
   keyPrefix: 'ai:txSummary',
-})(withAuth(withSameOrigin(handler)))
+})(withAuth(withSameOrigin(withBotCheck(handler))))

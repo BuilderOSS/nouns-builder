@@ -3,6 +3,7 @@ import { getProvider } from '@buildeross/utils/provider'
 import { isOwnerOfSafe, isSafeServiceError } from '@buildeross/utils/safeService'
 import { getIronSession } from 'iron-session'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { withBotCheck } from 'src/utils/api/botCheck'
 import { withRateLimit } from 'src/utils/api/rateLimit'
 import { withSameOrigin } from 'src/utils/api/sameOrigin'
 import { ironOptions, type IronSessionData } from 'src/utils/iron'
@@ -168,4 +169,4 @@ export default withRateLimit({
   maxRequests: 10,
   windowSeconds: 60,
   keyPrefix: SIWE_VERIFY_RATE_LIMIT_KEY_PREFIX,
-})(withSameOrigin(handler))
+})(withSameOrigin(withBotCheck(handler)))

@@ -12,6 +12,12 @@ import {
 } from 'src/utils/renderer/testImages'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.hoisted(() => {
+  process.env.IRON_PASSWORD = 'test-password-at-least-32-characters-long-for-testing'
+})
+
+vi.mock('src/services/redisConnection', () => ({ getRedisConnection: () => undefined }))
+
 const SIZE = 40
 const PNG_URI =
   'ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/base.png'
