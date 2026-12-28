@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getFetchableUrls, IPFS_GATEWAYS, ipfsGatewayUrls } from './gateway'
+import {
+  getFetchableUrls,
+  getGatewayHeaders,
+  IPFS_GATEWAYS,
+  ipfsGatewayUrls,
+  PINATA_GATEWAY,
+} from './gateway'
 
 const VALID_CID = 'bafkreidgvpkjawlxz6sffxzwgooowe5yt7i6wsyg236mfoks77nywkptdq'
 
@@ -93,5 +99,31 @@ describe('getFetchableUrl', () => {
   it('handles invalid urls', () => {
     const invalidUrl = 'not a cid or url'
     expect(getFetchableUrls(invalidUrl)).toBe(undefined)
+  })
+})
+
+describe('getGatewayHeaders', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('sends the gateway key only to our Pinata gateway', () => {
+    vi.stubEnv('PINATA_GATEWAY_KEY', 'test-key')
+    const [pinata, ...others] = getFetchableUrls(`ipfs://${VALID_CID}`)!
+
+    expect(getGatewayHeaders(pinata)).toEqual({ 'x-pinata-gateway-token': 'test-key' })
+    for (const url of [
+      ...others,
+      `https://${PINATA_GATEWAY}.evil.com/ipfs/${VALID_CID}`,
+      `https://evil.com/?u=https://${PINATA_GATEWAY}/`,
+      `http://${PINATA_GATEWAY}/ipfs/${VALID_CID}`,
+    ]) {
+      expect(getGatewayHeaders(url)).toEqual({})
+    }
+  })
+
+  it('sends nothing when no key is set', () => {
+    vi.stubEnv('PINATA_GATEWAY_KEY', '')
+    expect(getGatewayHeaders(`https://${PINATA_GATEWAY}/ipfs/${VALID_CID}`)).toEqual({})
   })
 })

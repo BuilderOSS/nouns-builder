@@ -2,7 +2,6 @@
 
 import { BASE_URL } from '@buildeross/constants/baseUrl'
 import { PUBLIC_DEFAULT_CHAINS } from '@buildeross/constants/chains'
-import { getFetchableUrls } from '@buildeross/ipfs-service/gateway'
 import { CHAIN_ID } from '@buildeross/types'
 import { bgForAddress } from '@buildeross/utils/gradient'
 import { formatCryptoVal } from '@buildeross/utils/numbers'
@@ -18,6 +17,7 @@ import {
   OGHeader,
   parseRequestData,
 } from 'src/utils/api/og'
+import { loadOgImage } from 'src/utils/api/ogImage'
 import { formatEther } from 'viem'
 import { getBalance } from 'wagmi/actions'
 
@@ -95,7 +95,10 @@ export default async function handler(req: NextRequest) {
     )
   }
 
-  const treasuryBalance = await getTreasuryBalance(data.chainId, data.treasuryAddress)
+  const [treasuryBalance, daoImage] = await Promise.all([
+    getTreasuryBalance(data.chainId, data.treasuryAddress),
+    loadOgImage(data.contractImage),
+  ])
 
   return createOGImageResponse(
     <div style={baseContainerStyle}>
@@ -107,17 +110,17 @@ export default async function handler(req: NextRequest) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: bgForAddress(data.tokenAddress ?? '', data.contractImage),
+            background: bgForAddress(data.tokenAddress ?? '', daoImage),
             height: '180px',
             width: '180px',
             borderRadius: '9999px',
             marginRight: '40px',
           }}
         >
-          {data.contractImage && (
+          {daoImage && (
             <img
               alt="dao image"
-              src={getFetchableUrls(data.contractImage)?.[0]}
+              src={daoImage}
               style={{
                 height: '180px',
                 width: '180px',

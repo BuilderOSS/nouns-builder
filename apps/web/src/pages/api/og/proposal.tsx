@@ -2,7 +2,6 @@
 
 import { BASE_URL } from '@buildeross/constants/baseUrl'
 import { PUBLIC_DEFAULT_CHAINS } from '@buildeross/constants/chains'
-import { getFetchableUrls } from '@buildeross/ipfs-service/gateway'
 import { ProposalState } from '@buildeross/sdk/contract'
 import { Proposal } from '@buildeross/sdk/subgraph'
 import { CHAIN_ID } from '@buildeross/types'
@@ -18,6 +17,7 @@ import {
   OGHeader,
   parseRequestData,
 } from 'src/utils/api/og'
+import { loadOgImage } from 'src/utils/api/ogImage'
 
 export const config = {
   runtime: 'edge',
@@ -102,7 +102,10 @@ export default async function handler(req: NextRequest) {
   if (error) return error
   const chain = PUBLIC_DEFAULT_CHAINS.find((c) => c.id === data.chainId)
 
-  const fontsData = await getFontsData()
+  const [fontsData, daoImage] = await Promise.all([
+    getFontsData(),
+    loadOgImage(data.daoImage),
+  ])
 
   const proposalStatusColor = parseBgColor(data.proposal.state)
 
@@ -124,17 +127,17 @@ export default async function handler(req: NextRequest) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: bgForAddress(data.tokenAddress ?? '', data.daoImage),
+            background: bgForAddress(data.tokenAddress ?? '', daoImage),
             height: '52px',
             width: '52px',
             borderRadius: '9999px',
             marginRight: '10px',
           }}
         >
-          {data.daoImage && (
+          {daoImage && (
             <img
               alt="user image"
-              src={getFetchableUrls(data.daoImage)?.[0]}
+              src={daoImage}
               style={{
                 height: '52px',
                 width: '52px',

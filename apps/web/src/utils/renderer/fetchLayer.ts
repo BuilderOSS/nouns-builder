@@ -1,4 +1,4 @@
-import { getFetchableUrls } from '@buildeross/ipfs-service/gateway'
+import { getFetchableUrls, getGatewayHeaders } from '@buildeross/ipfs-service/gateway'
 import { isGif, parseGif } from '@buildeross/utils/gif'
 
 const REQUEST_TIMEOUT = 20000 // 20s
@@ -11,12 +11,16 @@ const fetchWithTimeout = async <T>(
   url: string,
   timeoutMs: number,
   read: (res: Response) => Promise<T>,
-  init?: RequestInit
+  init?: { headers: Record<string, string> }
 ): Promise<T> => {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(url, { ...init, signal: controller.signal })
+    const res = await fetch(url, {
+      ...init,
+      headers: { ...init?.headers, ...getGatewayHeaders(url) },
+      signal: controller.signal,
+    })
     return await read(res)
   } finally {
     clearTimeout(timeoutId)

@@ -1,5 +1,5 @@
 import { useFallbackSrc } from '@buildeross/hooks/useFallbackSrc'
-import { getFetchableUrls } from '@buildeross/ipfs-service'
+import { getFetchableUrls, isPinataGatewayUrl } from '@buildeross/ipfs-service'
 import React, { forwardRef, useMemo } from 'react'
 
 type FallbackImageProps = Omit<
@@ -40,7 +40,18 @@ export const FallbackImage = forwardRef<HTMLImageElement, FallbackImageProps>(
 
     if (!src) return loadingPlaceholder ?? null
 
-    return <img ref={ref} alt={alt} src={src} onError={handleError} {...rest} />
+    return (
+      <img
+        ref={ref}
+        alt={alt}
+        // Our Pinata gateway only serves allowed sites, and browsers leave the site out of
+        // image requests without this. Other hosts may not support it.
+        crossOrigin={isPinataGatewayUrl(src) ? 'anonymous' : undefined}
+        src={src}
+        onError={handleError}
+        {...rest}
+      />
+    )
   }
 )
 

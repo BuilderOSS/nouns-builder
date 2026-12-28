@@ -1,4 +1,4 @@
-import { getFetchableUrls } from './gateway'
+import { getFetchableUrls, getGatewayHeaders } from './gateway'
 
 export interface IpfsMetadataAttribute {
   trait_type: string
@@ -45,7 +45,7 @@ export async function fetchIpfsMetadata(
     for (const url of urls) {
       try {
         const response = await fetch(url, {
-          headers: { Accept: 'application/json' },
+          headers: { Accept: 'application/json', ...getGatewayHeaders(url) },
           signal: AbortSignal.timeout(timeoutMs),
         })
 
