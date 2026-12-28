@@ -12,6 +12,13 @@ import {
 } from 'src/utils/renderer/testImages'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const { redisMock } = vi.hoisted(() => {
+  process.env.IRON_PASSWORD = 'test-password-at-least-32-characters-long-for-testing'
+  return { redisMock: { incr: vi.fn(), expire: vi.fn(), ttl: vi.fn() } }
+})
+
+vi.mock('src/services/redisConnection', () => ({ getRedisConnection: () => redisMock }))
+
 const SIZE = 40
 const PNG_URI =
   'ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi/base.png'
@@ -51,7 +58,7 @@ const run = async (method: 'GET' | 'HEAD', query: Record<string, string | string
       return res
     },
   }
-  const req = { method, query, headers: {} }
+  const req = { method, query, headers: { 'x-forwarded-for': '203.0.113.10' } }
   await handler(req as unknown as NextApiRequest, res as unknown as NextApiResponse)
   return state
 }
@@ -60,6 +67,9 @@ let files: Record<string, Buffer>
 const fetchMock = vi.fn()
 
 beforeEach(async () => {
+  redisMock.incr.mockResolvedValue(1)
+  redisMock.expire.mockResolvedValue(1)
+  redisMock.ttl.mockResolvedValue(30)
   files = {
     'base.png': await makePng(SIZE, solid(BLUE)),
     'anim.gif': await makeGif(SIZE, [
@@ -84,6 +94,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.resetAllMocks()
   fetchMock.mockReset()
 })
 
@@ -91,6 +102,31 @@ describe('/api/renderer/stack-images', () => {
   it('rejects requests without images', async () => {
     const res = await run('GET', {})
     expect(res.statusCode).toBe(400)
+  })
+
+  it('allows 300 requests per window', async () => {
+    redisMock.incr.mockResolvedValue(300)
+    expect((await run('GET', { images: PNG_URI })).statusCode).toBe(200)
+  })
+
+  it('returns 429 over the limit without fetching layers', async () => {
+    redisMock.incr.mockResolvedValue(301)
+    const res = await run('GET', { images: PNG_URI })
+    expect(res.statusCode).toBe(429)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(redisMock.expire).not.toHaveBeenCalled()
+  })
+
+  it('restores the expiry of a counter that lost it', async () => {
+    redisMock.incr.mockResolvedValue(301)
+    redisMock.ttl.mockResolvedValue(-1)
+    await run('GET', { images: PNG_URI })
+    expect(redisMock.expire).toHaveBeenCalledWith(expect.any(String), 60)
+  })
+
+  it('still renders when Redis stalls', async () => {
+    redisMock.incr.mockReturnValue(new Promise(() => {}))
+    expect((await run('GET', { images: PNG_URI })).statusCode).toBe(200)
   })
 
   it('renders static stacks as webp with long cache headers', async () => {
