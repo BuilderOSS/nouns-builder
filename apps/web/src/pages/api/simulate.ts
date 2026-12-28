@@ -2,6 +2,7 @@ import { ErrorResult, SimulationResult } from '@buildeross/types'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { InvalidRequestError } from 'src/services/errors'
 import { simulate } from 'src/services/simulationService'
+import { withBotCheck } from 'src/utils/api/botCheck'
 import { type DaoMembershipData, withDaoAuth } from 'src/utils/api/daoAuthMiddleware'
 import { withRateLimit } from 'src/utils/api/rateLimit'
 import { withSameOrigin } from 'src/utils/api/sameOrigin'
@@ -30,7 +31,7 @@ const authedHandler = withRateLimit({
   maxRequests: 20,
   windowSeconds: 60,
   keyPrefix: 'simulate',
-})(withDaoAuth(withSameOrigin(handler)))
+})(withDaoAuth(withSameOrigin(withBotCheck(handler))))
 
 export default async function simulateRoute(
   req: NextApiRequest,

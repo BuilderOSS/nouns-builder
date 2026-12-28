@@ -3,6 +3,7 @@ import { NextApiRequest, NextApiResponse } from 'next'
 import { Address, isAddress, parseUnits } from 'viem'
 
 import { type AuthContext, withAuth } from '../../../utils/api/authMiddleware'
+import { withBotCheck } from '../../../utils/api/botCheck'
 import { withCors } from '../../../utils/api/cors'
 import { withRateLimit } from '../../../utils/api/rateLimit'
 import { withSameOrigin } from '../../../utils/api/sameOrigin'
@@ -307,5 +308,5 @@ export default withCors({
   withRateLimit({
     keyPrefix: 'uniswap:swap',
     maxRequests: 20, // 20 requests per minute (lower for transaction creation)
-  })(withAuth(withSameOrigin(handler)))
+  })(withAuth(withSameOrigin(withBotCheck(handler))))
 )

@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { getIronSessionMock, fetchMock } = vi.hoisted(() => {
+const { getIronSessionMock, fetchMock, checkBotIdMock } = vi.hoisted(() => {
   process.env.IRON_PASSWORD = 'test-password-at-least-32-characters-long-for-testing'
   process.env.UNISWAP_API_KEY = 'test-uniswap-key'
   process.env.SAFE_API_KEY = 'test-safe-key'
@@ -9,10 +9,12 @@ const { getIronSessionMock, fetchMock } = vi.hoisted(() => {
   return {
     getIronSessionMock: vi.fn(),
     fetchMock: vi.fn(),
+    checkBotIdMock: vi.fn(),
   }
 })
 
 vi.mock('iron-session', () => ({ getIronSession: getIronSessionMock }))
+vi.mock('botid/server', () => ({ checkBotId: checkBotIdMock }))
 vi.mock('src/services/redisConnection', () => ({ getRedisConnection: () => undefined }))
 vi.stubGlobal('fetch', fetchMock)
 
@@ -58,6 +60,27 @@ function createRequest(
 describe('privileged API route protections', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('BOTID_ENFORCE', '')
+    checkBotIdMock.mockResolvedValue({ isBot: false })
+  })
+
+  it('rejects a signed-in bot before contacting the upstream API', async () => {
+    getIronSessionMock.mockResolvedValue({ siwe: { address: ownerAddress } })
+    checkBotIdMock.mockResolvedValue({ isBot: true })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const response = createResponse()
+
+    await uniswapSwapHandler(
+      createRequest(
+        { chainId: 1, tokenIn, tokenOut, amount: '1', sender: safeAddress },
+        { host: 'nouns.build', origin: 'https://nouns.build' }
+      ),
+      response
+    )
+
+    expect(response.statusCode).toBe(403)
+    expect(response.body).toMatchObject({ code: 'BOT_CHECK_FAILED' })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('rejects an anonymous Uniswap transaction request', async () => {
@@ -92,6 +115,7 @@ describe('privileged API route protections', () => {
     )
 
     expect(response.statusCode).toBe(403)
+    expect(checkBotIdMock).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

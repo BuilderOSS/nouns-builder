@@ -2,6 +2,7 @@ import { SAFE_SERVICE_URL } from '@buildeross/constants/safe'
 import SafeApiKit from '@safe-global/api-kit'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { type AuthContext, withAuth } from 'src/utils/api/authMiddleware'
+import { withBotCheck } from 'src/utils/api/botCheck'
 import { withRateLimit } from 'src/utils/api/rateLimit'
 import { withSameOrigin } from 'src/utils/api/sameOrigin'
 import { getAddress, isAddress } from 'viem'
@@ -144,4 +145,4 @@ export default withRateLimit({
   maxRequests: 20,
   windowSeconds: 60,
   keyPrefix: 'safe:propose',
-})(withAuth(withSameOrigin(handler)))
+})(withAuth(withSameOrigin(withBotCheck(handler))))

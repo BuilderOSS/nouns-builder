@@ -2,7 +2,6 @@
 // must implement the same endpoint structure in their applications for this service to work.
 
 import { AddressType, CHAIN_ID, ErrorResult, SimulationResult } from '@buildeross/types'
-import axios from 'axios'
 import { toHex } from 'viem'
 
 const CHAINS_TO_SIMULATE = [
@@ -31,25 +30,32 @@ export async function simulateTransactions(
     throw new Error(`Chain ${chainId} is not supported for simulation`)
   }
 
-  try {
-    const response = await axios.post<SimulationResult>(`/api/simulate`, {
+  // Uses fetch because bot protection can't recover from failures in axios requests.
+  const response = await fetch('/api/simulate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
       tokenAddress,
       treasuryAddress,
       chainId,
       calldatas,
       values: values.map((x) => toHex(x)),
       targets,
-    })
+    }),
+  }).catch(() => {
+    throw new Error('Unable to simulate transactions')
+  })
 
-    return response.data
-  } catch (err) {
-    if (axios.isAxiosError(err)) {
-      const data = err.response?.data as ErrorResult
-      throw new Error(data.error || 'Simulation failed')
-    } else {
-      throw new Error('Unable to simulate transactions')
-    }
+  const data = (await response.json().catch(() => null)) as
+    | SimulationResult
+    | ErrorResult
+    | null
+
+  if (!response.ok || !data) {
+    throw new Error((data as ErrorResult | null)?.error || 'Simulation failed')
   }
+
+  return data as SimulationResult
 }
 
 export function isSimulationSupported(chainId: number): boolean {

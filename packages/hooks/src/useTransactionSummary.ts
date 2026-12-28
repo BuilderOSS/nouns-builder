@@ -54,13 +54,20 @@ export class TransactionSummaryError extends Error {
 const readErrorCode = async (response: Response) => {
   try {
     const result = await response.json()
-    return typeof result?.error === 'string' ? result.error : undefined
+    const code = result?.code ?? result?.error
+    return typeof code === 'string' ? code : undefined
   } catch {
     return undefined
   }
 }
 
 export const getTransactionSummaryError = (status: number, code?: string) => {
+  if (code === 'BOT_CHECK_FAILED') {
+    return new TransactionSummaryError(
+      'failed',
+      "Couldn't generate a summary. Reload the page, pause any ad blocker, and try again."
+    )
+  }
   if (status === 401 || status === 403 || code === 'ai_unavailable') {
     return new TransactionSummaryError('hidden', code || 'Unauthorized')
   }

@@ -44,6 +44,7 @@
     "@zoralabs/protocol-deployments": "^0.7.2",
     "ai": "^5.0.278",
     "axios": "^1.12.2",
+    "botid": "1.5.17",
     "dayjs": "^1.11.13",
     "debug": "^4.4.3",
     "flatpickr": "^4.6.13",

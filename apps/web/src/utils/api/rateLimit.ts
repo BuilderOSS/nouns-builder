@@ -1,7 +1,37 @@
+import { withTimeout } from '@buildeross/utils/withTimeout'
 import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next'
 import { getRedisConnection } from 'src/services/redisConnection'
 
 import { getSession } from './authMiddleware'
+
+const REDIS_TIMEOUT_MS = 1000
+
+/**
+ * Counts a request and returns the total for the current window.
+ *
+ * Rejects if Redis stalls, so that callers fail open instead of hanging.
+ */
+const countRequest = (
+  redis: NonNullable<ReturnType<typeof getRedisConnection>>,
+  key: string,
+  maxRequests: number,
+  windowSeconds: number
+) =>
+  withTimeout(
+    async () => {
+      const requests = await redis.incr(key)
+
+      // A counter can lose its expiry if Redis fails between the two commands. Without
+      // the second check it would then block this client forever.
+      if (requests === 1 || (requests > maxRequests && (await redis.ttl(key)) < 0)) {
+        await redis.expire(key, windowSeconds)
+      }
+
+      return requests
+    },
+    REDIS_TIMEOUT_MS,
+    'Rate limit check'
+  )
 
 interface RateLimitOptions {
   /**
@@ -95,12 +125,12 @@ export const withRateLimit = ({
         const rateLimitKey = `${keyPrefix}:ratelimit:${route}:${clientIp}`
 
         // Increment request count
-        const requests = await redisConnection.incr(rateLimitKey)
-
-        // Ensure key has expiry (handles first-request races)
-        if (requests === 1) {
-          await redisConnection.expire(rateLimitKey, windowSeconds)
-        }
+        const requests = await countRequest(
+          redisConnection,
+          rateLimitKey,
+          maxRequests,
+          windowSeconds
+        )
 
         // Check if rate limit exceeded
         if (requests > maxRequests) {
@@ -166,11 +196,12 @@ export const withTieredRateLimit = ({
           : anonymousWindowSeconds
 
         const rateLimitKey = `${keyPrefix}:ratelimit:${route}:${tier}:${identity}`
-        const requests = await redisConnection.incr(rateLimitKey)
-
-        if (requests === 1) {
-          await redisConnection.expire(rateLimitKey, windowSeconds)
-        }
+        const requests = await countRequest(
+          redisConnection,
+          rateLimitKey,
+          maxRequests,
+          windowSeconds
+        )
 
         if (requests > maxRequests) {
           res.setHeader('Retry-After', windowSeconds.toString())

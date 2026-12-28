@@ -206,7 +206,7 @@ export async function proposeSafeTransaction(
       } | null
       const error = new SafeTransactionError(
         data?.error || 'Safe proposal failed. Please try again.',
-        data?.code === 'SAFE_SERVICE_REJECTED'
+        data?.code === 'SAFE_SERVICE_REJECTED' || data?.code === 'BOT_CHECK_FAILED'
           ? SafeTransactionErrorCode.API_REJECTED
           : data?.code === 'SAFE_SERVICE_CONFIG_ERROR'
             ? SafeTransactionErrorCode.API_CONFIG_ERROR

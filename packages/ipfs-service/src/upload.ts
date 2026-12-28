@@ -99,6 +99,12 @@ type UploadOptions = {
   onProgress?: ProgressCallback
 }
 
+async function getErrorMessage(response: Response, fallback: string) {
+  const data = await response.json().catch(() => null)
+  const message = data?.message ?? data?.error
+  return typeof message === 'string' ? message : fallback
+}
+
 async function getUploadTarget(useLegacy: boolean, uploadType: UploadType) {
   // TODO: support directory in pinata v3 once supported by pinata
   if (useLegacy) {
@@ -106,7 +112,7 @@ async function getUploadTarget(useLegacy: boolean, uploadType: UploadType) {
       method: 'POST',
       headers: { Accept: 'application/json' },
     })
-    if (!res.ok) throw new Error('No Pinata JWT')
+    if (!res.ok) throw new Error(await getErrorMessage(res, 'No Pinata JWT'))
     const { JWT } = await res.json()
     return {
       uploadUrl: 'https://api.pinata.cloud/pinning/pinFileToIPFS',
@@ -121,7 +127,7 @@ async function getUploadTarget(useLegacy: boolean, uploadType: UploadType) {
         Accept: 'application/json',
       },
     })
-    if (!res.ok) throw new Error('No Signed URL')
+    if (!res.ok) throw new Error(await getErrorMessage(res, 'No Signed URL'))
     const data = await res.json()
     return { uploadUrl: data.url as string, jwt: undefined }
   }
@@ -168,19 +174,19 @@ export async function uploadWithProgress(
 
         const result = { cid } as PinataUploadResponse
 
-        try {
-          // ensure cid is pinned if it wasn't already
-          fetch(`/api/pinata/pin-cid`, {
-            method: 'POST',
-            body: JSON.stringify(result),
-            headers: {
-              'Content-Type': 'application/json',
-              Accept: 'application/json',
-            },
+        // ensure cid is pinned if it wasn't already
+        fetch(`/api/pinata/pin-cid`, {
+          method: 'POST',
+          body: JSON.stringify(result),
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+        })
+          .then((res) => {
+            if (!res.ok) console.error('Error pinning CID', res.status)
           })
-        } catch (error) {
-          console.error('Error pinning CID', error)
-        }
+          .catch((error) => console.error('Error pinning CID', error))
         resolve(result)
       } else {
         try {
@@ -411,8 +417,8 @@ export async function uploadJson(jsonObject: object): Promise<IPFSUploadResponse
   })
 
   if (!response.ok) {
-    const errorText = await response.text()
-    throw new Error(`JSON upload failed: ${errorText}`)
+    const reason = await getErrorMessage(response, `status ${response.status}`)
+    throw new Error(`JSON upload failed: ${reason}`)
   }
 
   const json = await response.json()

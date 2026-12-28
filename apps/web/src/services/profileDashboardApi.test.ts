@@ -12,6 +12,7 @@ const { profileDashboardQueryMock, redisMock } = vi.hoisted(() => {
       get: vi.fn(),
       incr: vi.fn(),
       setex: vi.fn(),
+      ttl: vi.fn(),
     },
   }
 })
@@ -81,6 +82,7 @@ describe('profile-dashboard API', () => {
     redisMock.get.mockResolvedValue(null)
     redisMock.incr.mockResolvedValue(1)
     redisMock.expire.mockResolvedValue(1)
+    redisMock.ttl.mockResolvedValue(30)
     redisMock.setex.mockResolvedValue('OK')
     profileDashboardQueryMock.mockResolvedValue(chainResult)
   })

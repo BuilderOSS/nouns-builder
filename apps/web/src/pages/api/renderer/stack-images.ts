@@ -1,6 +1,7 @@
 import { CACHE_TIMES } from '@buildeross/constants/cacheTimes'
 import { NextApiRequest, NextApiResponse } from 'next'
 import { withCors } from 'src/utils/api/cors'
+import { withRateLimit } from 'src/utils/api/rateLimit'
 import { AnimatedFormat, composeLayers } from 'src/utils/renderer/compose'
 import {
   getImageData,
@@ -84,7 +85,15 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
   }
 }
 
-export default withCors()(handler)
+// Only CDN misses reach this. The limit is loose because marketplaces, indexers and
+// the Next image optimizer each load many tokens from a few shared IPs.
+export default withCors()(
+  withRateLimit({
+    maxRequests: 300,
+    windowSeconds: 60,
+    keyPrefix: 'renderer:stack-images',
+  })(handler)
+)
 
 export const config = {
   runtime: 'nodejs',
