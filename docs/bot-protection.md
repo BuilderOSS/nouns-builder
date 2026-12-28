@@ -30,4 +30,8 @@ Do this for each Vercel project (production and testnet).
 
 Bot Protection lets verified bots through, including Google, X and Facebook.
 
-During an attack, turn on **Attack Mode** in the Firewall. It is free and challenges every visitor except verified bots. Marketplaces and apps that load NFT artwork may not be on that list, and we haven't confirmed that the bypass rules still apply in this mode, so check that artwork loads and turn it off when the attack ends.
+## During an attack
+
+**Attack Mode** in the Firewall is free and challenges every visitor except verified bots. It runs before custom rules, so **the bypass rules above don't apply**. NFT artwork, social images and Farcaster files can stop loading for marketplaces and apps that aren't verified bots.
+
+If the attack has a clear pattern, such as a path, country or user agent, add a custom rule that challenges only that traffic. Place it below the bypass rules. Otherwise use Attack Mode, and turn it off as soon as the attack ends.
