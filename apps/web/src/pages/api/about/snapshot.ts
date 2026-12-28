@@ -27,11 +27,12 @@ type SnapshotQueryResponse = {
 }
 
 type SnapshotOwner = {
+  id: string
   owner: string
 }
 
 type SnapshotOwnersQueryResponse = {
-  daoTokenOwners: SnapshotOwner[]
+  daotokenOwners: SnapshotOwner[]
 }
 
 const ABOUT_SNAPSHOT_QUERY = gql`
@@ -52,8 +53,14 @@ const ABOUT_SNAPSHOT_QUERY = gql`
 `
 
 const ABOUT_SNAPSHOT_OWNERS_QUERY = gql`
-  query AboutSnapshotOwners($first: Int!, $skip: Int!) {
-    daoTokenOwners(first: $first, skip: $skip) {
+  query AboutSnapshotOwners($first: Int!, $lastId: ID!) {
+    daotokenOwners(
+      first: $first
+      where: { id_gt: $lastId, daoTokenCount_gt: 0 }
+      orderBy: id
+      orderDirection: asc
+    ) {
+      id
       owner
     }
   }
@@ -88,7 +95,7 @@ const fetchChainSnapshot = async (subgraphUrl: string): Promise<SnapshotDao[]> =
   return data.daos ?? []
 }
 
-// TODO: This full scan of daoTokenOwners via paginated queries runs on every cache miss,
+// TODO: This full scan of daotokenOwners via paginated queries runs on every cache miss,
 // causing unbounded latency on the public API. Move this logic to a background job/cron that
 // periodically precomputes unique owner sets, then have the handler read that cached result.
 // Not done now because it requires a separate background process + persistence layer.
@@ -98,18 +105,18 @@ const fetchUniqueOwnersForChain = async (subgraphUrl: string): Promise<Set<strin
   })
 
   const owners = new Set<string>()
-  let skip = 0
+  let lastId = ''
 
   while (true) {
     const data = await client.request<SnapshotOwnersQueryResponse>(
       ABOUT_SNAPSHOT_OWNERS_QUERY,
       {
         first: OWNER_PAGE_SIZE,
-        skip,
+        lastId,
       }
     )
 
-    const page = data.daoTokenOwners ?? []
+    const page = data.daotokenOwners ?? []
 
     for (const item of page) {
       if (item.owner) {
@@ -121,7 +128,7 @@ const fetchUniqueOwnersForChain = async (subgraphUrl: string): Promise<Set<strin
       break
     }
 
-    skip += OWNER_PAGE_SIZE
+    lastId = page[page.length - 1].id
   }
 
   return owners
