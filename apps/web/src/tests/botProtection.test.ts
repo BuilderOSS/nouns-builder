@@ -20,6 +20,7 @@ const run = async (method = 'POST') => {
 
 describe('withBotCheck', () => {
   beforeEach(() => {
+    vi.stubEnv('BOTID_ENFORCE', '')
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
@@ -51,6 +52,13 @@ describe('withBotCheck', () => {
     const { handler } = await run()
     expect(handler).toHaveBeenCalled()
     expect(console.warn).toHaveBeenCalled()
+  })
+
+  it('allows and logs the request when BotID returns no verdict', async () => {
+    checkBotIdMock.mockResolvedValue({ isBot: undefined })
+    const { handler } = await run()
+    expect(handler).toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalled()
   })
 
   it('allows the request when BotID errors', async () => {
@@ -86,5 +94,13 @@ describe('BOT_PROTECTED_ROUTES', () => {
       .map((file) => `/${file.replace(/(\/index)?\.tsx?$/, '')}`)
 
     expect(checked.sort()).toEqual(BOT_PROTECTED_ROUTES.map((r) => r.path).sort())
+  })
+
+  it('lists only POST, the method withBotCheck checks', () => {
+    expect(BOT_PROTECTED_ROUTES.filter((r) => r.method !== 'POST')).toEqual([])
+  })
+
+  it('leaves out sign-in, which must work when BotID is blocked', () => {
+    expect(BOT_PROTECTED_ROUTES.map((r) => r.path)).not.toContain('/api/siwe/verify')
   })
 })

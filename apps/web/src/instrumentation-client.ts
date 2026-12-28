@@ -1,5 +1,3 @@
-import { initBotId } from 'botid/client/core'
-import { BOT_PROTECTED_ROUTES } from 'src/constants/botProtectedRoutes'
+import { initBotProtection } from 'src/utils/initBotProtection'
 
-// Does nothing under `next dev`.
-initBotId({ protect: BOT_PROTECTED_ROUTES })
+initBotProtection()

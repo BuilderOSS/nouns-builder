@@ -22,6 +22,11 @@ Disallow: /
 
 # Search engines and link previews
 User-agent: *
-Allow: /api/og/
-Allow: /api/renderer/
-Disallow: /api/
+# Pages load their data from other /api/ routes, so search engines need those.
+Disallow: /api/ai/
+Disallow: /api/migrate/
+Disallow: /api/pinata/
+Disallow: /api/safe/
+Disallow: /api/simulate
+Disallow: /api/siwe/
+Disallow: /api/uniswap/swap

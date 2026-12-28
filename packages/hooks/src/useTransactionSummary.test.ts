@@ -9,6 +9,13 @@ describe('getTransactionSummaryError', () => {
     expect(getTransactionSummaryError(503, 'ai_unavailable').kind).toBe('hidden')
   })
 
+  it('tells a user who failed the bot check what to do', () => {
+    expect(getTransactionSummaryError(403, 'BOT_CHECK_FAILED')).toMatchObject({
+      kind: 'failed',
+      message: expect.stringContaining('Reload the page'),
+    })
+  })
+
   it('maps rate limits and failures to friendly messages', () => {
     expect(getTransactionSummaryError(429)).toMatchObject({
       kind: 'rateLimited',

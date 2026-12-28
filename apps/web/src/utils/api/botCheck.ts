@@ -1,21 +1,9 @@
+import { withTimeout } from '@buildeross/utils/withTimeout'
 import { checkBotId } from 'botid/server'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { BOT_CHECK_FAILED } from 'src/constants/botProtectedRoutes'
 
 const CHECK_TIMEOUT_MS = 3000
-
-const withTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
-      }),
-    ])
-  } finally {
-    clearTimeout(timer)
-  }
-}
 
 /**
  * Rejects automated requests using Vercel BotID (free "basic" check).
@@ -25,8 +13,7 @@ const withTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
  * auth and origin checks never reach BotID.
  *
  * Set `BOTID_ENFORCE=false` to log detections without blocking. If BotID itself
- * fails, the request goes through: rate limits and auth still apply, and an outage
- * must not lock everyone out of signing in.
+ * fails, the request goes through, because rate limits and auth still apply.
  */
 export function withBotCheck<T extends (...args: any[]) => any>(handler: T): T {
   return (async (req: NextApiRequest, res: NextApiResponse, ...args: unknown[]) => {
@@ -39,8 +26,11 @@ export function withBotCheck<T extends (...args: any[]) => any>(handler: T): T {
           checkBotId({
             advancedOptions: { checkLevel: 'basic', headers: req.headers },
           }),
-          CHECK_TIMEOUT_MS
+          CHECK_TIMEOUT_MS,
+          'BotID check'
         )
+        // botid ignores the HTTP status, so an API error arrives without a verdict.
+        if (typeof result.isBot !== 'boolean') throw new Error('BotID gave no verdict')
         isBot = result.isBot
       } catch (error) {
         console.error('BotID check failed, allowing request:', error)
@@ -54,11 +44,7 @@ export function withBotCheck<T extends (...args: any[]) => any>(handler: T): T {
         blocked: enforce,
       })
 
-      if (enforce) {
-        const message =
-          'This request looked automated and was blocked. Please reload the page and try again.'
-        return res.status(403).json({ error: message, message })
-      }
+      if (enforce) return res.status(403).json(BOT_CHECK_FAILED)
     }
 
     return handler(req, res, ...args)
