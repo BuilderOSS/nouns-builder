@@ -15,6 +15,20 @@ export const IPFS_GATEWAYS = [
   'https://ipfs.decentralized-content.com',
 ]
 
+export function isPinataGatewayUrl(url: string | null | undefined): boolean {
+  return !!url && url.startsWith(`https://${PINATA_GATEWAY}/`)
+}
+
+/**
+ * Headers a server needs to fetch a gateway URL. Our Pinata gateway only accepts allowed
+ * site origins or a gateway key, and servers don't send an origin. The key must stay
+ * server-side: it is undefined in browser bundles and is never sent to other hosts.
+ */
+export function getGatewayHeaders(url: string): Record<string, string> {
+  const key = process.env.PINATA_GATEWAY_KEY
+  return key && isPinataGatewayUrl(url) ? { 'x-pinata-gateway-token': key } : {}
+}
+
 export function ipfsGatewayUrls(url: string | null | undefined): string[] | undefined {
   if (!url || typeof url !== 'string') return undefined
   const normalizedIPFSUrl = normalizeIPFSUrl(url)

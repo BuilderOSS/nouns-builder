@@ -1,6 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
 
-import { getFetchableUrls } from '@buildeross/ipfs-service'
 import { MyDaosResponse } from '@buildeross/sdk/subgraph'
 import { getEnsAvatar, getEnsName } from '@buildeross/utils/ens'
 import { bgForAddress } from '@buildeross/utils/gradient'
@@ -16,6 +15,7 @@ import {
   OGHeader,
   parseRequestData,
 } from 'src/utils/api/og'
+import { loadOgImage } from 'src/utils/api/ogImage'
 import { isAddress } from 'viem'
 
 const walletSnippet = (_addr: string) =>
@@ -52,9 +52,13 @@ export default async function handler(req: NextRequest) {
 
   const { data, error } = parseRequestData<{ daos: MyDaosResponse }>(req)
   if (error) return error
-  const daos = Array.isArray(data.daos) ? data.daos : []
+  const daos = Array.isArray(data.daos) ? data.daos.slice(0, 6) : []
 
-  const fontsData = await getFontsData()
+  const [fontsData, avatarImage, daoImages] = await Promise.all([
+    getFontsData(),
+    loadOgImage(avatar),
+    Promise.all(daos.map((dao) => loadOgImage(dao.contractImage))),
+  ])
 
   return createOGImageResponse(
     <div style={baseContainerStyle}>
@@ -75,16 +79,16 @@ export default async function handler(req: NextRequest) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: bgForAddress(address, avatar),
+            background: bgForAddress(address, avatarImage),
             height: '36px',
             width: '36px',
             borderRadius: '9999px',
           }}
         >
-          {avatar && (
+          {avatarImage && (
             <img
               alt="avatar"
-              src={getFetchableUrls(avatar)?.[0]}
+              src={avatarImage}
               style={{
                 height: '36px',
                 width: '36px',
@@ -115,7 +119,8 @@ export default async function handler(req: NextRequest) {
             gap: '24px',
           }}
         >
-          {daos.slice(0, 6).map((dao) => {
+          {daos.map((dao, index) => {
+            const daoImage = daoImages[index]
             return (
               <div
                 key={dao.collectionAddress}
@@ -136,20 +141,17 @@ export default async function handler(req: NextRequest) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: bgForAddress(
-                      dao.collectionAddress ?? '',
-                      dao.contractImage
-                    ),
+                    background: bgForAddress(dao.collectionAddress ?? '', daoImage),
                     height: '48px',
                     width: '48px',
                     borderRadius: '9999px',
                     marginTop: '12px',
                   }}
                 >
-                  {dao.contractImage && (
+                  {daoImage && (
                     <img
                       alt="user image"
-                      src={getFetchableUrls(dao.contractImage)?.[0]}
+                      src={daoImage}
                       style={{
                         height: '48px',
                         width: '48px',
