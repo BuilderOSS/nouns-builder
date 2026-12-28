@@ -40,10 +40,16 @@ describe('about snapshot members', () => {
   })
 
   it('counts someone once across pages and chains', async () => {
-    const owners = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({
+    // A full page of 1000 records held by 500 wallets, then a short page with one repeated
+    // wallet (in different casing) and one new wallet
+    const wallets = [
+      ...Array.from({ length: PAGE_SIZE }, (_, i) => `0xa${i % 500}`),
+      '0xA0',
+      '0xb0',
+    ]
+    const owners = wallets.map((owner, i) => ({
       id: `id-${String(i).padStart(5, '0')}`,
-      // The last row repeats the first owner in another DAO, with different casing
-      owner: i === PAGE_SIZE ? '0xA0' : `0xa${i}`,
+      owner,
     }))
     request.mockImplementation(async (query: string, vars: { lastId?: string }) =>
       query.includes('AboutSnapshotOwners')
@@ -55,7 +61,7 @@ describe('about snapshot members', () => {
         : { daos: [dao] }
     )
 
-    expect(await getMembers()).toBe('1K')
+    expect(await getMembers()).toBe('501')
     const ownerCalls = request.mock.calls.filter(([q]) =>
       q.includes('AboutSnapshotOwners')
     )
