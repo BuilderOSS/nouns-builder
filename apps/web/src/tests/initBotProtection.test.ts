@@ -101,6 +101,16 @@ describe('initBotProtection', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
   })
 
+  it('lets `signal: null` override an aborted signal on a Request', async () => {
+    const url = new URL('/api/simulate', location.href)
+    const request = new Request(url, { method: 'POST' })
+    // Node's Request rejects jsdom's AbortSignal in its constructor.
+    Object.defineProperty(request, 'signal', { value: AbortSignal.abort() })
+    const response = fetch(request, { signal: null })
+    await solveChallenge()
+    expect((await response).status).toBe(200)
+  })
+
   it('passes on network errors', async () => {
     nativeFetch.mockRejectedValue(new TypeError('Failed to fetch'))
     const pending = post()

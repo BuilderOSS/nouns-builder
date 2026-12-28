@@ -50,7 +50,11 @@ export function initBotProtection() {
     if (init?.[ON_SEND] || !isProtected(input, init)) return botIdFetch(input, init)
 
     return new Promise<Response>((resolve, reject) => {
-      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined)
+      // Like `fetch`, let an explicit `signal: null` override the one on a Request.
+      const signal =
+        init?.signal === undefined && input instanceof Request
+          ? input.signal
+          : init?.signal
       let state: 'waiting' | 'sent' | 'abandoned' = 'waiting'
 
       const stopWaiting = (next: 'sent' | 'abandoned') => {
